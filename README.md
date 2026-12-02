@@ -1,0 +1,80 @@
+# YUNG//AV
+
+A cyberpunk, game-style antivirus for Windows. Scans are missions, threats are
+enemies on a radar, and every real bit of protection earns XP, levels, ranks and
+achievements. The game moments are short on purpose: protection never waits for
+an animation.
+
+> **Use it alongside Windows Defender, not instead of it.** YUNG//AV is a real
+> second layer (ClamAV signatures, a malware hash feed, and heuristics), but
+> commercial engines have behavior analysis and cloud intelligence this project
+> doesn't. The HUD shows Defender's status as your "ally" so you notice if it
+> ever gets switched off.
+
+## What it protects
+
+| Protection | In the game | What it really does |
+|---|---|---|
+| On-demand scans | Missions: Quick Patrol, Full Sweep, Target Lock | Walks files and runs every check below |
+| Real-time shield | INTRUSION alert with a 10 s countdown | Watches Downloads, Desktop, Documents, Temp and Startup; checks each new or changed file about a second after it lands, and locks threats in the Vault automatically if you don't react |
+| Quarantine | The Vault | Moves the file out, scrambles it so it can't run, lets you restore or destroy it, auto-destroys after 14 days |
+| USB protection | Port Sweep | Notices when a USB drive is plugged in and sweeps it |
+| Startup audit | Sleeper Audit | Checks the Run registry keys and Startup folders for programs that launch at login from risky places or with hidden PowerShell |
+| Process sweep | Memory Sweep | Checks the program file behind every running process; purging kills it first |
+| Scheduled scans | Daily Patrol | Runs a Quick Patrol every day at the time you choose |
+| Signature updates | Update Threat Intel | Pulls the latest malware hashes from abuse.ch MalwareBazaar and runs ClamAV's `freshclam` |
+
+### Detection engines
+- **ClamAV** (optional but recommended): millions of signatures. Install the Windows build from
+  <https://www.clamav.net/downloads>, then run `freshclam` once. YUNG//AV finds it in `C:\Program Files\ClamAV` automatically.
+- **Hash blocklist**: SHA-256 fingerprints of known malware, refreshed from MalwareBazaar.
+- **Heuristics**: double extensions (`invoice.pdf.exe`), right-to-left filename spoofing, programs disguised as images or documents,
+  scripts that use encoded PowerShell, download-and-run, shadow copy deletion or Defender tampering, macro-enabled Office files, and the EICAR test file.
+
+### Enemies
+| Severity | Enemy | XP |
+|---|---|---|
+| low | Glitch | 50 |
+| medium | Drone | 100 |
+| high | Netrunner | 200 |
+| critical | Daemon | 400 |
+
+Neutralize an intrusion within 3 seconds for a 1.5x combo. Ranks go from Script Kiddie to Grid Legend.
+
+## Run it
+
+You need Windows 10 or 11 and [Python 3.11+](https://www.python.org/downloads/) (tick "Add python.exe to PATH" in the installer).
+
+- **From source:** double-click `run.bat`.
+- **As an app:** double-click `build.bat`, then open `dist\YUNG-AV\YUNG-AV.exe`. Turn on *Start with Windows* in Settings so the shield is always up.
+- **In a browser (testing):** `python run.py --browser`, then open <http://127.0.0.1:8787>.
+
+Some actions (removing machine-wide startup entries, quarantining files in Program Files) need YUNG-AV to run as administrator.
+
+Windows Defender sometimes flags freshly built PyInstaller apps as suspicious. If that happens, it's a false positive on your own build; you can run from source with `run.bat` instead.
+
+## Test it safely
+
+Create a text file containing the [EICAR test string](https://www.eicar.org/download-anti-malware-testfile/) in your Downloads folder.
+It's harmless and every antivirus detects it, so you should see an INTRUSION alert within a second. (Defender may grab it first, which also proves your ally works.)
+
+## Where things live
+
+Everything YUNG//AV stores is in `%APPDATA%\YUNG-AV`: `settings.json`, `profile.json` (XP and achievements), `bad_hashes.txt`, `vault\` and `startup_backup.json`.
+
+## Code map
+
+```
+run.py                entry point
+yungav/main.py        opens the desktop window (pywebview) and exposes the API to the HUD
+yungav/app.py         glues everything together: missions, neutralize, vault, settings, scheduler
+yungav/scanner.py     scan engine and scan jobs
+yungav/heuristics.py  built-in checks
+yungav/signatures.py  hash blocklist and ClamAV
+yungav/quarantine.py  the Vault
+yungav/monitor.py     real-time shield and USB watcher
+yungav/system.py      startup audit, process sweep, Defender status
+yungav/game.py        XP, levels, ranks, achievements
+ui/                   the cyberpunk HUD (HTML, CSS, JS)
+tests/                pytest suite: python -m pytest
+```
