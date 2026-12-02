@@ -53,3 +53,25 @@ jobs:
         with:
           name: YUNG-AV-windows
           path: dist/YUNG-AV.exe
+
+  release:
+    # Publishes the newest exe as the "latest" release so it can be downloaded
+    # from the repo's Releases page without signing in.
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: YUNG-AV-windows
+      - name: Publish latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest YUNG-AV.exe --prerelease --target "$GITHUB_SHA" \
+            --title "YUNG//AV latest build" \
+            --notes "Standalone Windows app built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Download YUNG-AV.exe and double-click it; no Python needed."

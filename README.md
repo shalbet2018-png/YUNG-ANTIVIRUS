@@ -43,7 +43,7 @@ Neutralize an intrusion within 3 seconds for a 1.5x combo. Ranks go from Script 
 
 ## Run it
 
-- **Standalone app (no Python needed):** download `YUNG-AV.exe` from the latest successful *Build Windows app* run on GitHub Actions (artifact `YUNG-AV-windows`) and double-click it. Turn on *Start with Windows* in Settings so the shield is always up.
+- **Standalone app (no Python needed):** download `YUNG-AV.exe` from the [latest release](https://github.com/shalbet2018-png/YUNG-ANTIVIRUS/releases/tag/latest) and double-click it. Turn on *Start with Windows* in Settings so the shield is always up.
 - **From source:** install [Python 3.11+](https://www.python.org/downloads/), then double-click `run.bat`.
 - **Build the exe yourself:** double-click `build.bat`; the app lands in `dist\YUNG-AV.exe`.
 
