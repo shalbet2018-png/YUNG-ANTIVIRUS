@@ -1,0 +1,162 @@
+"""The scan engine: walks targets, runs every check, reports progress."""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from pathlib import Path
+from typing import Callable, Iterable
+
+from .detection import Detection, sha256_file, worst
+from .heuristics import check_content, check_name, check_script
+from .signatures import ClamAV, HashDB
+
+SKIP_DIRS = {"$recycle.bin", "system volume information", "windowsapps", "winsxs",
+             "node_modules", ".git", "__pycache__"}
+
+
+class Engine:
+    """Runs all built-in checks on single files. Thread-safe."""
+
+    def __init__(self, settings, hashdb: HashDB | None = None, clam: ClamAV | None = None):
+        self.settings = settings
+        self.hashdb = hashdb or HashDB()
+        self.clam = clam or ClamAV()
+
+    def excluded(self, path: Path) -> bool:
+        p = str(path).lower()
+        return any(p.startswith(str(e).lower()) for e in self.settings.get("exclusions") or [])
+
+    def scan_file(self, path: Path, use_clamav: bool = False) -> list[Detection]:
+        path = Path(path)
+        if self.excluded(path):
+            return []
+        try:
+            st = path.stat()
+            if not path.is_file():
+                return []
+        except OSError:
+            return []
+        dets = check_name(path)
+        max_bytes = (self.settings.get("max_file_mb") or 100) * 1024 * 1024
+        sha = ""
+        try:
+            with open(path, "rb") as f:
+                head = f.read(4096)
+            dets += check_content(path, head)
+            dets += check_script(path)
+            if st.st_size <= max_bytes:
+                sha = sha256_file(path)
+                hit = self.hashdb.lookup(sha, str(path))
+                if hit:
+                    dets.append(hit)
+        except OSError:
+            pass  # locked or permission denied: skip quietly
+        if use_clamav and self.clam.available:
+            dets += self.clam.scan([str(path)], timeout=120)
+        for d in dets:
+            d.sha256 = d.sha256 or sha
+        return merge_per_file(dets)
+
+
+def merge_per_file(dets: list[Detection]) -> list[Detection]:
+    """One file = one enemy. Keep the most severe finding and mention the rest."""
+    by_path: dict[str, list[Detection]] = {}
+    for d in dets:
+        by_path.setdefault(d.path, []).append(d)
+    out = []
+    for group in by_path.values():
+        top = worst(group)
+        others = sorted({d.name for d in group if d is not top})
+        if others:
+            top.detail = (top.detail + " | also: " + ", ".join(others)).strip(" |")
+        out.append(top)
+    return out
+
+
+def iter_files(targets: Iterable[Path]) -> Iterable[Path]:
+    for t in targets:
+        t = Path(t)
+        if t.is_file():
+            yield t
+            continue
+        for root, dirs, files in os.walk(t, onerror=lambda e: None):
+            dirs[:] = [d for d in dirs if d.lower() not in SKIP_DIRS]
+            for name in files:
+                yield Path(root) / name
+
+
+class ScanJob:
+    """One scan run ("mission"). Runs in a background thread."""
+
+    def __init__(self, engine: Engine, kind: str, targets: list[Path],
+                 emit: Callable[[str, dict], None], extra_checks: list[Callable[[], list[Detection]]] | None = None,
+                 use_clamav: bool = True):
+        self.engine = engine
+        self.kind = kind
+        self.targets = [Path(t) for t in targets]
+        self.emit = emit
+        self.extra_checks = extra_checks or []
+        self.use_clamav = use_clamav
+        self.cancelled = threading.Event()
+        self.files_scanned = 0
+        self.detections: dict[str, Detection] = {}
+        self.started = 0.0
+        self.finished = 0.0
+        self._clam_proc: list = []
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self) -> "ScanJob":
+        self.started = time.time()
+        self.thread.start()
+        return self
+
+    def cancel(self) -> None:
+        self.cancelled.set()
+        for p in self._clam_proc:
+            try:
+                p.kill()
+            except OSError:
+                pass
+
+    def _found(self, dets: list[Detection]) -> None:
+        for d in dets:
+            data = d.to_dict()
+            if data["id"] in self.detections:
+                continue
+            self.detections[data["id"]] = d
+            self.emit("threat", data)
+
+    def _run(self) -> None:
+        self.emit("scan_started", {"kind": self.kind, "targets": [str(t) for t in self.targets]})
+        last = 0.0
+        for check in self.extra_checks:
+            if self.cancelled.is_set():
+                break
+            try:
+                self._found(check())
+            except Exception as e:  # a broken extra check must not kill the scan
+                self.emit("log", {"msg": f"check failed: {e}"})
+        for path in iter_files(self.targets):
+            if self.cancelled.is_set():
+                break
+            self.files_scanned += 1
+            self._found(self.engine.scan_file(path))
+            now = time.time()
+            if now - last > 0.15:
+                last = now
+                self.emit("scan_progress", {"files": self.files_scanned, "current": str(path),
+                                            "threats": len(self.detections)})
+        if self.use_clamav and self.engine.clam.available and not self.cancelled.is_set():
+            self.emit("scan_progress", {"files": self.files_scanned, "current": "ClamAV deep scan...",
+                                        "threats": len(self.detections), "phase": "clamav"})
+            dirs = [str(t) for t in self.targets if t.exists()]
+            self._found(self.engine.clam.scan(dirs, proc_holder=self._clam_proc))
+        self.finished = time.time()
+        self.emit("scan_finished", {
+            "kind": self.kind,
+            "files": self.files_scanned,
+            "threats": len(self.detections),
+            "seconds": round(self.finished - self.started, 1),
+            "cancelled": self.cancelled.is_set(),
+        })

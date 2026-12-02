@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YUNG//AV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="scanlines"></div>
+
+<header class="hud-top">
+  <div class="logo glitch" data-text="YUNG//AV">YUNG//AV</div>
+  <div class="rank-block">
+    <div class="rank"><span id="rank">Script Kiddie</span> <span class="lvl">LV <b id="level">1</b></span></div>
+    <div class="xpbar"><div id="xpfill"></div></div>
+    <div class="xptext"><span id="xp">0</span> / <span id="xpnext">200</span> XP · streak <b id="streak">0</b>d</div>
+  </div>
+  <div class="pills">
+    <button class="pill" id="pill-shield" title="Real-time shield">SHIELD</button>
+    <span class="pill" id="pill-clam" title="ClamAV signature engine">CLAMAV</span>
+    <span class="pill" id="pill-def" title="Windows Defender, your ally">DEFENDER</span>
+  </div>
+</header>
+
+<main class="grid">
+  <section class="panel missions">
+    <h2>// MISSIONS</h2>
+    <button class="mission" data-kind="quick"><span>QUICK PATROL</span><small>Downloads, Desktop, Temp, startup, running apps</small></button>
+    <button class="mission" data-kind="full"><span>FULL SWEEP</span><small>Every file on every drive</small></button>
+    <button class="mission" data-kind="custom"><span>TARGET LOCK</span><small>Scan one file or folder</small></button>
+    <div class="target-row hidden" id="target-row">
+      <input id="target-input" placeholder="C:\path\to\scan" spellcheck="false">
+      <button id="target-go">GO</button>
+    </div>
+    <button class="mission" data-kind="usb"><span>PORT SWEEP</span><small>Scan plugged-in USB drives</small></button>
+    <button class="mission" data-kind="startup"><span>SLEEPER AUDIT</span><small>Programs that launch at login</small></button>
+    <button class="mission" data-kind="memory"><span>MEMORY SWEEP</span><small>Programs running right now</small></button>
+    <button class="abort hidden" id="abort">ABORT MISSION</button>
+    <button class="intel" id="intel">⟳ UPDATE THREAT INTEL</button>
+  </section>
+
+  <section class="panel center">
+    <div class="radar-wrap">
+      <canvas id="radar" width="520" height="520"></canvas>
+      <div class="radar-label" id="radar-label">SYSTEM SECURE</div>
+    </div>
+    <div class="stats">
+      <div><label>FILES</label><b id="s-files">0</b></div>
+      <div><label>HOSTILES</label><b id="s-threats">0</b></div>
+      <div><label>TIME</label><b id="s-time">0.0s</b></div>
+      <div><label>SHIELD CHECKS</label><b id="s-shield">0</b></div>
+    </div>
+    <div class="ticker" id="ticker">Standing by.</div>
+  </section>
+
+  <section class="panel hostiles">
+    <h2>// HOSTILES <span id="hostile-count">0</span></h2>
+    <button class="purge-all hidden" id="purge-all">PURGE ALL</button>
+    <div id="threat-list" class="list"><div class="empty">No hostiles detected.</div></div>
+  </section>
+
+  <section class="panel bottom">
+    <nav class="tabs">
+      <button data-tab="vault" class="active">VAULT</button>
+      <button data-tab="shield">SHIELD</button>
+      <button data-tab="achievements">ACHIEVEMENTS</button>
+      <button data-tab="settings">SETTINGS</button>
+      <button data-tab="log">LOG</button>
+    </nav>
+    <div class="tab" id="tab-vault"></div>
+    <div class="tab hidden" id="tab-shield"></div>
+    <div class="tab hidden" id="tab-achievements"></div>
+    <div class="tab hidden" id="tab-settings"></div>
+    <div class="tab hidden" id="tab-log"><pre id="log"></pre></div>
+  </section>
+</main>
+
+<div class="intrusion hidden" id="intrusion">
+  <div class="intrusion-box">
+    <div class="glitch big" data-text="INTRUSION">INTRUSION</div>
+    <div class="enemy-name" id="in-enemy">Drone</div>
+    <div class="in-name" id="in-name"></div>
+    <div class="in-path" id="in-path"></div>
+    <div class="countdown"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" id="in-ring"/></svg><span id="in-secs">10</span></div>
+    <div class="in-actions">
+      <button class="neutralize" id="in-kill">NEUTRALIZE</button>
+      <button class="ghost" id="in-trust">I TRUST THIS FILE</button>
+    </div>
+    <small>Hit NEUTRALIZE within 3s for a combo bonus. When the timer ends it's locked in the Vault automatically.</small>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<div class="levelup hidden" id="levelup"><div>LEVEL UP</div><b id="levelup-n">2</b><span id="levelup-rank"></span></div>
+
+<script src="app.js"></script>
+</body>
+</html>
