@@ -3,6 +3,7 @@ Listens on 127.0.0.1 only."""
 from __future__ import annotations
 
 import json
+import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -40,5 +41,6 @@ class Handler(SimpleHTTPRequestHandler):
 def serve(api, ui: Path, port: int = 8787) -> None:
     Handler.api = api
     httpd = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ui)))
-    print(f"YUNG//AV HUD on http://127.0.0.1:{port}")
+    if sys.stdout:  # the windowed .exe has no console to print to
+        print(f"YUNG//AV HUD on http://127.0.0.1:{port}")
     httpd.serve_forever()

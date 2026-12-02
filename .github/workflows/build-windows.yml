@@ -1,0 +1,55 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pyinstaller
+
+      - name: Run tests on Windows
+        run: python -m pytest -q
+
+      - name: Smoke-test Windows features
+        run: |
+          python -c "from yungav import system, monitor, config; print('defender', system.defender_status()); print('startup entries', len(system.startup_entries())); print('usb', monitor.removable_drives()); print('drives', config.fixed_drives())"
+
+      - name: Build standalone YUNG-AV.exe
+        run: pyinstaller --noconfirm --onefile --windowed --name YUNG-AV --icon packaging\icon.ico --add-data "ui;ui" run.py
+
+      - name: Check the exe starts
+        shell: pwsh
+        run: |
+          $env:YUNGAV_HOME = "$env:RUNNER_TEMP\yungav-home"
+          $p = Start-Process -FilePath dist\YUNG-AV.exe -ArgumentList "--browser","--port","8799" -PassThru
+          $ok = $false
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 2
+            try {
+              $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8799/api/get_state -Headers @{"X-YungAV"="1"} -Body "[]" -ContentType "application/json"
+              Write-Host "Engine answered: version $($r.version), shield running: $($r.shield.running), hashes: $($r.hashdb_size)"
+              $ok = $true; break
+            } catch { }
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "YUNG-AV.exe did not start" }
+          Get-Item dist\YUNG-AV.exe | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YUNG-AV-windows
+          path: dist/YUNG-AV.exe

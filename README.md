@@ -43,10 +43,11 @@ Neutralize an intrusion within 3 seconds for a 1.5x combo. Ranks go from Script 
 
 ## Run it
 
-You need Windows 10 or 11 and [Python 3.11+](https://www.python.org/downloads/) (tick "Add python.exe to PATH" in the installer).
+- **Standalone app (no Python needed):** download `YUNG-AV.exe` from the latest successful *Build Windows app* run on GitHub Actions (artifact `YUNG-AV-windows`) and double-click it. Turn on *Start with Windows* in Settings so the shield is always up.
+- **From source:** install [Python 3.11+](https://www.python.org/downloads/), then double-click `run.bat`.
+- **Build the exe yourself:** double-click `build.bat`; the app lands in `dist\YUNG-AV.exe`.
 
-- **From source:** double-click `run.bat`.
-- **As an app:** double-click `build.bat`, then open `dist\YUNG-AV\YUNG-AV.exe`. Turn on *Start with Windows* in Settings so the shield is always up.
+Every push is built and tested on a real Windows machine by `.github/workflows/build-windows.yml`.
 - **In a browser (testing):** `python run.py --browser`, then open <http://127.0.0.1:8787>.
 
 Some actions (removing machine-wide startup entries, quarantining files in Program Files) need YUNG-AV to run as administrator.
