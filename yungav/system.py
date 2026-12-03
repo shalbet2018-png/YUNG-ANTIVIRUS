@@ -98,9 +98,11 @@ def startup_entries() -> list[dict]:
     return entries
 
 
-def audit_startup(engine) -> list[Detection]:
+def audit_startup(engine) -> tuple[list[Detection], int]:
+    """Returns (detections, number of startup entries checked)."""
     dets = []
-    for e in startup_entries():
+    entries = startup_entries()
+    for e in entries:
         label = e.get("value") or Path(e.get("path", "")).name
         verdict = judge_command(e["command"])
         location = e.get("path") or f'{e["hive"]}\\{e["key"]}\\{e["value"]}'
@@ -112,7 +114,7 @@ def audit_startup(engine) -> list[Detection]:
         for d in engine.scan_file(target):
             d.extra = {**d.extra, "startup": e}
             dets.append(d)
-    return dets
+    return dets, len(entries)
 
 
 _BACKUP = "startup_backup.json"
@@ -131,11 +133,12 @@ def disable_registry_entry(entry: dict) -> None:
         winreg.DeleteValue(k, entry["value"])
 
 
-def sweep_processes(engine) -> list[Detection]:
+def sweep_processes(engine) -> tuple[list[Detection], int]:
+    """Returns (detections, number of distinct running programs checked)."""
     try:
         import psutil
     except ImportError:
-        return []
+        return [], 0
     seen: dict[str, list[int]] = {}
     for p in psutil.process_iter(["pid", "exe"]):
         exe = p.info.get("exe")
@@ -148,7 +151,7 @@ def sweep_processes(engine) -> list[Detection]:
             d.detail = f"RUNNING (pid {', '.join(map(str, pids))}). " + d.detail
             d.extra = {**d.extra, "pids": pids}
             dets.append(d)
-    return dets
+    return dets, len(seen)
 
 
 def kill_pids(pids: list[int]) -> None:

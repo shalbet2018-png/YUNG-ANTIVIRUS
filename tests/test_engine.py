@@ -136,3 +136,21 @@ def test_game_progression():
     r = p.award("scan_finished", kind="full", files=500, threats=0)
     assert {"first_mission", "full_sweep", "clean_run"} <= {a["id"] for a in r["achievements"]}
     assert Profile().snapshot()["kills"] == 1  # persisted
+
+
+def test_system_checks_report_counts(tmp_path, monkeypatch):
+    from yungav import system
+
+    monkeypatch.setattr(system, "startup_entries", lambda: [
+        {"kind": "registry", "hive": "HKCU", "key": "Run", "value": "Good", "command": r'"C:\Program Files\Good\good.exe"'},
+        {"kind": "registry", "hive": "HKCU", "key": "Run", "value": "Bad", "command": r"C:\Users\me\AppData\Local\Temp\x.exe"},
+    ])
+    dets, n = system.audit_startup(engine())
+    assert n == 2 and [d.name for d in dets] == ["Startup.Bad"]
+    dets, n = system.sweep_processes(engine())
+    assert n >= 1  # at least this test's own Python process
+    events = []
+    job = ScanJob(engine(), "startup", [], lambda k, d: events.append((k, d)),
+                  [lambda: system.audit_startup(engine())], use_clamav=False).start()
+    job.thread.join(10)
+    assert events[-1][1]["files"] == 2 and events[-1][1]["threats"] == 1

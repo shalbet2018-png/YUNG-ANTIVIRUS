@@ -140,7 +140,13 @@ class ScanJob:
             if self.cancelled.is_set():
                 break
             try:
-                self._found(check())
+                result = check()
+                # System checks return (detections, items_checked) so the HUD
+                # can show how many startup entries / programs were inspected.
+                if isinstance(result, tuple):
+                    result, checked = result
+                    self.files_scanned += checked
+                self._found(result)
             except Exception as e:  # a broken extra check must not kill the scan
                 self.emit("log", {"msg": f"check failed: {e}"})
         for path in iter_files(self.targets):

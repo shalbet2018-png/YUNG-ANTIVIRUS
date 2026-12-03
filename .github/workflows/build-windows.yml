@@ -18,41 +18,64 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest pyinstaller
+          python -m pip install --upgrade pip wheel
+          pip install -r requirements.txt pytest
+
+      # Compile PyInstaller's launcher ("bootloader") from source so it is
+      # unique to this app instead of the shared prebuilt one that antivirus
+      # engines have also seen bundled with real malware.
+      - name: Build PyInstaller with a freshly compiled bootloader
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pyi-src | Out-Null
+          pip download --no-binary :all: --no-deps --dest pyi-src pyinstaller==6.22.3
+          $tgz = Get-ChildItem pyi-src\*.tar.gz | Select-Object -First 1
+          tar -xzf $tgz.FullName -C pyi-src
+          $dir = Get-ChildItem pyi-src -Directory | Select-Object -First 1
+          Push-Location "$($dir.FullName)\bootloader"
+          python ./waf all --target-arch=64bit
+          if ($LASTEXITCODE -ne 0) { throw "bootloader compile failed" }
+          Pop-Location
+          pip install $dir.FullName
+          Get-FileHash "$(python -c 'import PyInstaller,os;print(os.path.dirname(PyInstaller.__file__))')\bootloader\Windows-64bit-intel\runw.exe"
 
       - name: Run tests on Windows
-        run: python -m pytest -q
+        run: python -m pytest -q tests
 
       - name: Smoke-test Windows features
         run: |
           python -c "from yungav import system, monitor, config; print('defender', system.defender_status()); print('startup entries', len(system.startup_entries())); print('usb', monitor.removable_drives()); print('drives', config.fixed_drives())"
 
-      - name: Build standalone YUNG-AV.exe
-        run: pyinstaller --noconfirm --onefile --windowed --name YUNG-AV --icon packaging\icon.ico --add-data "ui;ui" run.py
+      # Folder build (not --onefile) and no UPX compression: self-extracting,
+      # compressed executables are what antivirus engines most often flag.
+      - name: Build YUNG-AV app folder
+        run: pyinstaller --noconfirm --onedir --noupx --windowed --name YUNG-AV --icon packaging\icon.ico --version-file packaging\version_info.txt --add-data "ui;ui" run.py
 
       - name: Check the exe starts
         shell: pwsh
         run: |
           $env:YUNGAV_HOME = "$env:RUNNER_TEMP\yungav-home"
-          $p = Start-Process -FilePath dist\YUNG-AV.exe -ArgumentList "--browser","--port","8799" -PassThru
+          $p = Start-Process -FilePath dist\YUNG-AV\YUNG-AV.exe -ArgumentList "--browser","--port","8799" -PassThru
           $ok = $false
           foreach ($i in 1..30) {
             Start-Sleep -Seconds 2
             try {
               $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8799/api/get_state -Headers @{"X-YungAV"="1"} -Body "[]" -ContentType "application/json"
-              Write-Host "Engine answered: version $($r.version), shield running: $($r.shield.running), hashes: $($r.hashdb_size)"
+              Write-Host "Engine answered: version $($r.version), shield running: $($r.shield.running), hashes: $($r.hashdb_size), yara available: $($r.yara.available)"
+              if (-not $r.yara.available) { throw "YARA engine missing from the packaged app" }
               $ok = $true; break
             } catch { }
           }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           if (-not $ok) { throw "YUNG-AV.exe did not start" }
-          Get-Item dist\YUNG-AV.exe | Select-Object Name, Length
+          (Get-Item dist\YUNG-AV\YUNG-AV.exe).VersionInfo | Format-List CompanyName, ProductName, FileVersion, LegalCopyright
+          Compress-Archive -Path dist\YUNG-AV -DestinationPath YUNG-AV-windows.zip
+          Get-Item YUNG-AV-windows.zip | Select-Object Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
           name: YUNG-AV-windows
-          path: dist/YUNG-AV.exe
+          path: YUNG-AV-windows.zip
 
   release:
     # Publishes the newest exe as the "latest" release so it can be downloaded
@@ -72,6 +95,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest YUNG-AV.exe --prerelease --target "$GITHUB_SHA" \
+          gh release create latest YUNG-AV-windows.zip --prerelease --target "$GITHUB_SHA" \
             --title "YUNG//AV latest build" \
-            --notes "Standalone Windows app built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Download YUNG-AV.exe and double-click it; no Python needed."
+            --notes "Standalone Windows app built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Download YUNG-AV-windows.zip, extract it, and double-click YUNG-AV.exe inside the folder; no Python needed. Developer: yung."

@@ -47,16 +47,23 @@ Neutralize an intrusion within 3 seconds for a 1.5x combo. Ranks go from Script 
 
 ## Run it
 
-- **Standalone app (no Python needed):** download `YUNG-AV.exe` from the [latest release](https://github.com/shalbet2018-png/YUNG-ANTIVIRUS/releases/tag/latest) and double-click it. Turn on *Start with Windows* in Settings so the shield is always up.
+- **Standalone app (no Python needed):** download `YUNG-AV-windows.zip` from the [latest release](https://github.com/shalbet2018-png/YUNG-ANTIVIRUS/releases/tag/latest), extract it, and double-click `YUNG-AV.exe` inside the folder. Turn on *Start with Windows* in Settings so the shield is always up.
 - **From source:** install [Python 3.11+](https://www.python.org/downloads/), then double-click `run.bat`.
-- **Build the exe yourself:** double-click `build.bat`; the app lands in `dist\YUNG-AV.exe`.
+- **Build the exe yourself:** double-click `build.bat`; the app lands in `dist\YUNG-AV\YUNG-AV.exe`.
 
 Every push is built and tested on a real Windows machine by `.github/workflows/build-windows.yml`.
 - **In a browser (testing):** `python run.py --browser`, then open <http://127.0.0.1:8787>.
 
 Some actions (removing machine-wide startup entries, quarantining files in Program Files) need YUNG-AV to run as administrator.
 
-Windows Defender sometimes flags freshly built PyInstaller apps as suspicious. If that happens, it's a false positive on your own build; you can run from source with `run.bat` instead.
+### Antivirus false positives
+Other antivirus products (Kaspersky, Defender and others) sometimes flag apps packaged with PyInstaller, and YUNG-AV also behaves like an antivirus: it watches folders, moves files and edits startup entries, which heuristics can mistake for malware. To keep this rare, the build:
+- is a folder app, not a single self-extracting exe,
+- uses no UPX compression,
+- uses a PyInstaller launcher compiled from source for this app,
+- carries file properties naming the developer (yung) and the source repository.
+
+If a scanner still flags it, report it as a false positive (Kaspersky: <https://opentip.kaspersky.com>, upload the file and request a reanalysis; Microsoft: <https://www.microsoft.com/wdsi/filesubmission>). The only way to make Windows fully trust the publisher is code signing with a certificate (for example Azure Trusted Signing, or SignPath's free plan for open-source projects).
 
 ## Test it safely
 
