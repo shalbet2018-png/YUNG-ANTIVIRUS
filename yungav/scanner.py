@@ -27,8 +27,12 @@ class Engine:
         self.yara = yara or YaraEngine()
 
     def excluded(self, path: Path) -> bool:
-        p = str(path).lower()
-        return any(p.startswith(str(e).lower()) for e in self.settings.get("exclusions") or [])
+        p = os.path.normcase(str(path))
+        for e in self.settings.get("exclusions") or []:
+            ex = os.path.normcase(str(e)).rstrip("\\/")
+            if p == ex or p.startswith(ex + os.sep):
+                return True
+        return False
 
     def scan_file(self, path: Path, use_clamav: bool = False) -> list[Detection]:
         path = Path(path)
