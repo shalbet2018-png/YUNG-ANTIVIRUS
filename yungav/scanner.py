@@ -10,6 +10,7 @@ from typing import Callable, Iterable
 from .detection import Detection, sha256_file, worst
 from .heuristics import check_content, check_name, check_script
 from .signatures import ClamAV, HashDB
+from .yara_engine import YaraEngine
 
 SKIP_DIRS = {"$recycle.bin", "system volume information", "windowsapps", "winsxs",
              "node_modules", ".git", "__pycache__"}
@@ -18,10 +19,12 @@ SKIP_DIRS = {"$recycle.bin", "system volume information", "windowsapps", "winsxs
 class Engine:
     """Runs all built-in checks on single files. Thread-safe."""
 
-    def __init__(self, settings, hashdb: HashDB | None = None, clam: ClamAV | None = None):
+    def __init__(self, settings, hashdb: HashDB | None = None, clam: ClamAV | None = None,
+                 yara: YaraEngine | None = None):
         self.settings = settings
         self.hashdb = hashdb or HashDB()
         self.clam = clam or ClamAV()
+        self.yara = yara or YaraEngine()
 
     def excluded(self, path: Path) -> bool:
         p = str(path).lower()
@@ -50,6 +53,9 @@ class Engine:
                 hit = self.hashdb.lookup(sha, str(path))
                 if hit:
                     dets.append(hit)
+            if self.settings.get("yara_enabled"):
+                yara_bytes = min(max_bytes, (self.settings.get("yara_max_mb") or 32) * 1024 * 1024)
+                dets += self.yara.scan(path, st.st_size, yara_bytes)
         except OSError:
             pass  # locked or permission denied: skip quietly
         if use_clamav and self.clam.available:

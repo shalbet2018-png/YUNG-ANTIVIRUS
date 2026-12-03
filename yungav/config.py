@@ -72,6 +72,9 @@ DEFAULT_SETTINGS = {
     "max_file_mb": 100,  # skip deeper content checks for larger files
     "sound": True,
     "exclusions": [],
+    "yara_enabled": True,  # YARA pattern rules (needs yara-python)
+    "yara_max_mb": 32,  # YARA-check files up to this size
+    "auto_update_intel": True,  # refresh hashes, YARA rules and ClamAV once a day
 }
 
 

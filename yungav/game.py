@@ -29,6 +29,7 @@ ACHIEVEMENTS = {
     "streak_7": ("Iron Grid", "Stay protected 7 days in a row"),
     "clean_run": ("Zero Day", "Finish a full scan with no threats"),
     "ten_kills": ("Exterminator", "Neutralize 10 threats"),
+    "fresh_intel": ("Fresh Intel", "Download the latest threat signatures and YARA rules"),
 }
 
 
@@ -131,6 +132,9 @@ class Profile:
                     self._unlock("daemon_slayer", unlocked)
                 if self.data["kills"] >= 10:
                     self._unlock("ten_kills", unlocked)
+            elif event == "intel_update":
+                gained = 20
+                self._unlock("fresh_intel", unlocked)
             self.data["xp"] += gained
             after = level_for_xp(self.data["xp"])
             self._save()
