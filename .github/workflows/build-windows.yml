@@ -61,7 +61,8 @@ jobs:
             Start-Sleep -Seconds 2
             try {
               $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8799/api/get_state -Headers @{"X-YungAV"="1"} -Body "[]" -ContentType "application/json"
-              Write-Host "Engine answered: version $($r.version), shield running: $($r.shield.running), hashes: $($r.hashdb_size)"
+              Write-Host "Engine answered: version $($r.version), shield running: $($r.shield.running), hashes: $($r.hashdb_size), yara available: $($r.yara.available)"
+              if (-not $r.yara.available) { throw "YARA engine missing from the packaged app" }
               $ok = $true; break
             } catch { }
           }
