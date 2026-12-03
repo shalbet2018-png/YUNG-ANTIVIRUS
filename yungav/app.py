@@ -2,6 +2,7 @@
 a small API to the HUD (JavaScript calls these methods through pywebview)."""
 from __future__ import annotations
 
+import json
 import queue
 import sys
 import threading
@@ -10,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import system
-from .config import IS_WINDOWS, Settings, fixed_drives, home_folders
+from .config import IS_WINDOWS, Settings, data_dir, fixed_drives, home_folders
 from .detection import ENEMIES, Detection
 from .game import Profile
 from .monitor import Shield, USBWatcher
@@ -35,6 +36,8 @@ class App:
         self.defender = {"available": False}
         self._lock = threading.Lock()
         self.log_lines: list[str] = []
+        self._intel_lock = threading.Lock()
+        self._intel_path = data_dir() / "intel.json"
 
         self.shield = Shield(self.engine, self._watch_folders(), self._on_shield_threat)
         self.usb = USBWatcher(self._on_usb)
@@ -93,6 +96,8 @@ class App:
                        "files_checked": self.shield.files_checked},
             "clamav": {"available": self.engine.clam.available, "daemon": self.engine.clam.daemon_up()},
             "hashdb_size": len(self.engine.hashdb),
+            "yara": self.engine.yara.status(),
+            "intel_updated": self._intel_last(),
             "defender": self.defender,
             "vault": self.vault.list(),
             "threats": list(self.threats.values()),
@@ -264,19 +269,45 @@ class App:
         return {"ok": True}
 
     def update_signatures(self) -> dict:
-        def work():
-            self.log("Downloading fresh threat intel...")
+        threading.Thread(target=self._update_intel, daemon=True).start()
+        return {"ok": True}
+
+    def _intel_last(self) -> float:
+        try:
+            return float(json.loads(self._intel_path.read_text(encoding="utf-8")).get("last", 0))
+        except (OSError, ValueError, TypeError, AttributeError):
+            return 0.0
+
+    def _update_intel(self, auto: bool = False) -> None:
+        """Refresh every signature source: hash feed, YARA rules, ClamAV."""
+        if not self._intel_lock.acquire(blocking=False):
+            return  # an update is already running
+        try:
+            self.log(("Auto-update: " if auto else "") + "Downloading fresh threat intel...")
+            ok = 0
             try:
                 n = self.engine.hashdb.update_from_feed()
                 self.log(f"Hash feed: +{n} new malware fingerprints ({len(self.engine.hashdb)} total)")
+                ok += 1
             except Exception as e:
                 self.log(f"Hash feed failed: {e}")
+            if self.engine.yara.available:
+                try:
+                    self.log(self.engine.yara.update())
+                    ok += 1
+                except Exception as e:
+                    self.log(f"YARA update failed: {e}")
             if self.engine.clam.freshclam:
                 self.log("ClamAV: " + self.engine.clam.update())
+            if ok:
+                try:
+                    self._intel_path.write_text(json.dumps({"last": time.time()}), encoding="utf-8")
+                except OSError:
+                    pass
+                self.emit("reward", self.profile.award("intel_update"))
             self.emit("state", {})
-
-        threading.Thread(target=work, daemon=True).start()
-        return {"ok": True}
+        finally:
+            self._intel_lock.release()
 
     # ---------------------------------------------------------------- background
     def _on_shield_threat(self, dets: list[Detection]) -> None:
@@ -310,6 +341,8 @@ class App:
     def _scheduler(self) -> None:
         while True:
             time.sleep(30)
+            if self.settings.get("auto_update_intel") and time.time() - self._intel_last() > 24 * 3600:
+                threading.Thread(target=self._update_intel, kwargs={"auto": True}, daemon=True).start()
             if not self.settings.get("schedule_enabled"):
                 continue
             now = datetime.now()

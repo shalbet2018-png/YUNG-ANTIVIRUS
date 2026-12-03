@@ -136,6 +136,11 @@ function renderPills(s) {
   clam.className = "pill " + (s.clamav.available ? "on" : "");
   clam.textContent = s.clamav.available ? (s.clamav.daemon ? "CLAMAV LIVE" : "CLAMAV") : "CLAMAV N/A";
   clam.title = s.clamav.available ? "ClamAV signature engine found" : "Install ClamAV for millions of extra signatures (see README)";
+  const y = $("#pill-yara"), yr = s.yara || {};
+  y.className = "pill " + (yr.active ? "on" : "");
+  y.textContent = yr.active ? "YARA" : "YARA N/A";
+  y.title = yr.active ? `${yr.rules.toLocaleString()} YARA pattern rules loaded` :
+    (yr.available ? "Click UPDATE THREAT INTEL to download YARA rules" : "yara-python not installed");
   const def = $("#pill-def"), d = s.defender;
   if (!d.available) { def.className = "pill"; def.textContent = "DEFENDER ?"; }
   else pill(def, d.enabled && d.realtime, d.enabled && d.realtime ? "DEFENDER ALLY" : "DEFENDER DOWN");
@@ -189,6 +194,8 @@ function renderShield(s) {
     <div class="kv">Status: <b>${s.shield.running ? "ACTIVE: every new or changed file is checked about a second after it lands" : "OFFLINE"}</b></div>
     <div class="kv">Files checked by the shield this session: <b>${s.shield.files_checked}</b></div>
     <div class="kv">Malware fingerprints loaded: <b>${s.hashdb_size.toLocaleString()}</b> · ClamAV: <b>${s.clamav.available ? (s.clamav.daemon ? "live daemon" : "installed") : "not installed"}</b></div>
+    <div class="kv">YARA pattern rules: <b>${s.yara?.active ? s.yara.rules.toLocaleString() + (s.settings.yara_enabled ? "" : " (switched off)") : (s.yara?.available ? "none yet: press UPDATE THREAT INTEL" : "yara-python not installed")}</b>${s.yara?.error ? ` · <span title="${esc(s.yara.error)}">custom rule problem</span>` : ""}</div>
+    <div class="kv">Threat intel last updated: <b>${s.intel_updated ? new Date(s.intel_updated * 1000).toLocaleString() : "never"}</b>${s.settings.auto_update_intel ? " · auto-updates daily" : ""}</div>
     <div class="kv">Windows Defender: <b>${s.defender.available ? (s.defender.realtime ? "on, real-time protection active" : "OFF: turn it back on in Windows Security") : "unknown"}</b></div>
     <div class="kv">USB watcher: <b>${s.settings.usb_autoscan ? "auto-sweeps new drives" : "notify only"}</b></div>
     <div class="kv" style="margin-top:6px">Watching:</div>
@@ -205,6 +212,8 @@ function renderSettings(s) {
     <label>Intrusion auto-neutralize (sec) <input type="number" min="0" max="60" data-k="auto_neutralize_seconds" value="${st.auto_neutralize_seconds}"></label>
     <label>Vault keeps items (days) <input type="number" min="1" max="365" data-k="vault_retention_days" value="${st.vault_retention_days}"></label>
     <label>Deep-check files up to (MB) <input type="number" min="1" max="4000" data-k="max_file_mb" value="${st.max_file_mb}"></label>
+    <label>YARA pattern rules <input type="checkbox" data-k="yara_enabled" ${st.yara_enabled ? "checked" : ""}></label>
+    <label>Auto-update threat intel daily <input type="checkbox" data-k="auto_update_intel" ${st.auto_update_intel ? "checked" : ""}></label>
     <label>Sound effects <input type="checkbox" data-k="sound" ${st.sound ? "checked" : ""}></label>
     <label>Start with Windows <input type="checkbox" id="autostart"></label>
     <label class="wide">Trusted paths (one per line, never scanned)<textarea data-k="exclusions" data-list="1">${esc((st.exclusions || []).join("\n"))}</textarea></label>
@@ -324,6 +333,7 @@ function handle(ev) {
     case "usb": toast(`USB ${d.drive} DETECTED`); break;
     case "log": $("#log").textContent = d.msg + "\n" + $("#log").textContent; break;
     case "state": refresh(); break;
+    case "reward": showReward(d); refresh(); break;
   }
 }
 async function pump() {
