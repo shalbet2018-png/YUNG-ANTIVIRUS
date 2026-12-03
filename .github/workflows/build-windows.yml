@@ -40,7 +40,7 @@ jobs:
           Get-FileHash "$(python -c 'import PyInstaller,os;print(os.path.dirname(PyInstaller.__file__))')\bootloader\Windows-64bit-intel\runw.exe"
 
       - name: Run tests on Windows
-        run: python -m pytest -q
+        run: python -m pytest -q tests
 
       - name: Smoke-test Windows features
         run: |
