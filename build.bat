@@ -5,7 +5,7 @@ if not exist .venv python -m venv .venv
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt pyinstaller
-pyinstaller --noconfirm --onefile --windowed --name YUNG-AV --icon packaging\icon.ico --add-data "ui;ui" run.py
+pyinstaller --noconfirm --onedir --noupx --windowed --name YUNG-AV --icon packaging\icon.ico --version-file packaging\version_info.txt --add-data "ui;ui" run.py
 echo.
-echo Done. Run dist\YUNG-AV.exe
+echo Done. Run dist\YUNG-AV\YUNG-AV.exe
 pause

@@ -18,7 +18,7 @@ from .quarantine import Vault
 from .scanner import Engine, ScanJob
 from .signatures import ClamAV, HashDB
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 class App:
