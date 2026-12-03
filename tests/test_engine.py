@@ -79,6 +79,24 @@ def test_exclusions(tmp_path):
     assert e.scan_file(f) == []
 
 
+def test_exclusion_is_folder_bound(tmp_path):
+    (tmp_path / "keep").mkdir()
+    (tmp_path / "keep2").mkdir()
+    a = tmp_path / "keep" / "invoice.pdf.exe"
+    b = tmp_path / "keep2" / "invoice.pdf.exe"
+    a.write_bytes(b"MZ")
+    b.write_bytes(b"MZ")
+    e = engine()
+    e.settings.update({"exclusions": [str(tmp_path / "keep")]})
+    assert e.scan_file(a) == [] and e.scan_file(b) != []
+
+
+def test_dash_e_inside_word_is_not_encoded_powershell(tmp_path):
+    f = tmp_path / "build.bat"
+    f.write_text("echo some-e " + "a" * 50)
+    assert engine().scan_file(f) == []
+
+
 def test_clamav_output_parsing():
     out = "C:\\a\\b.exe: Win.Trojan.Agent-123 FOUND\nC:\\x.txt: Eicar-Signature FOUND\nok line"
     d = ClamAV.parse(out)

@@ -33,7 +33,7 @@ RTLO = "‮"
 # (pattern, label, severity). Patterns use regex syntax so the literal
 # command strings never appear in this file.
 SCRIPT_PATTERNS = [
-    (r"-e(nc(odedcommand)?)?\s+[A-Za-z0-9+/=]{40,}", "EncodedPowerShell", "high"),
+    (r"(?<![\w-])-e(nc(odedcommand)?)?\s+[A-Za-z0-9+/=]{40,}", "EncodedPowerShell", "high"),
     (r"frombase64string\s*\(", "Base64Payload", "medium"),
     (r"(downloadstring|downloadfile|invoke-webrequest|\biwr\b|start-bitstransfer)", "Downloader", "medium"),
     (r"(\biex\b|invoke-expression)\s*[\(\$]", "DynamicExec", "medium"),

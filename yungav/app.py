@@ -286,6 +286,8 @@ class App:
                 continue
             self._register(data)
             secs = self.settings.get("auto_neutralize_seconds") or 0
+            if d.severity not in ("high", "critical"):
+                secs = 0  # low/medium: alert only, user decides
             data = {**data, "countdown": secs, "source": "shield"}
             self.emit("intrusion", data)
             self.log(f"INTRUSION: {data['enemy']} {d.name} at {d.path}")
