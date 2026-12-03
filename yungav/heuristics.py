@@ -34,9 +34,9 @@ RTLO = "‮"
 # command strings never appear in this file.
 SCRIPT_PATTERNS = [
     (r"(?<![\w-])-e(nc(odedcommand)?)?\s+[A-Za-z0-9+/=]{40,}", "EncodedPowerShell", "high"),
-    (r"frombase64string\s*\(", "Base64Payload", "medium"),
-    (r"(downloadstring|downloadfile|invoke-webrequest|\biwr\b|start-bitstransfer)", "Downloader", "medium"),
-    (r"(\biex\b|invoke-expression)\s*[\(\$]", "DynamicExec", "medium"),
+    (r"frombase64string\s*\(", "Base64Payload", "low"),
+    (r"(downloadstring|downloadfile|invoke-webrequest|\biwr\b|start-bitstransfer)", "Downloader", "low"),
+    (r"(\biex\b|invoke-expression)\s*[\(\$]", "DynamicExec", "low"),
     (r"vssadmin(\.exe)?\s+delete\s+shadows", "ShadowCopyWipe", "critical"),
     (r"wmic\s+shadowcopy\s+delete", "ShadowCopyWipe", "critical"),
     (r"bcdedit\s+/set\s+\{?default\}?\s+recoveryenabled\s+no", "RecoveryDisable", "critical"),
@@ -46,9 +46,11 @@ SCRIPT_PATTERNS = [
     (r"bitsadmin(\.exe)?\s+/transfer", "LOLBinDownload", "high"),
     (r"mshta(\.exe)?\s+(https?:|vbscript:|javascript:)", "MshtaExec", "high"),
     (r"wscript\.shell", "ShellObject", "low"),
-    (r"schtasks(\.exe)?\s+/create", "Persistence", "medium"),
-    (r"reg(\.exe)?\s+add\s+.*\\currentversion\\run", "Persistence", "medium"),
+    (r"schtasks(\.exe)?\s+/create", "Persistence", "low"),
+    (r"(?<![\w-])reg(\.exe)?\s+add\s+[^\r\n]*\\currentversion\\run", "Persistence", "low"),
 ]
+# Common in legitimate installers/dev scripts: alone they stay "low".
+WEAK_LABELS = {"Base64Payload", "Downloader", "DynamicExec", "ShellObject", "Persistence"}
 _COMPILED = [(re.compile(p, re.IGNORECASE), n, s) for p, n, s in SCRIPT_PATTERNS]
 
 SCRIPT_READ_LIMIT = 2 * 1024 * 1024
@@ -102,9 +104,13 @@ def check_script(path: Path) -> list[Detection]:
         return []
     order = ["low", "medium", "high", "critical"]
     sev = max(hits.values(), key=order.index)
-    # Several medium tricks together is a strong signal.
-    if sev == "medium" and len(hits) >= 3:
-        sev = "high"
     labels = sorted(hits)
+    weak = set(labels) & WEAK_LABELS
+    if sev == "low" and len(weak) >= 2:
+        sev = "medium"
+    # Download + execute is the classic dropper pattern; three weak tricks too.
+    if sev in ("low", "medium") and (len(weak) >= 3 or {"Downloader", "DynamicExec"} <= weak):
+        sev = "high"
+    note = " (low confidence alone: common in legitimate scripts)" if sev == "low" else ""
     return [Detection(str(path), f"Heuristic.Script.{labels[0]}", sev, "heuristic",
-                      "Script uses: " + ", ".join(labels))]
+                      "Script uses: " + ", ".join(labels) + note)]
