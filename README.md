@@ -22,11 +22,15 @@ an animation.
 | Startup audit | Sleeper Audit | Checks the Run registry keys and Startup folders for programs that launch at login from risky places or with hidden PowerShell |
 | Process sweep | Memory Sweep | Checks the program file behind every running process; purging kills it first |
 | Scheduled scans | Daily Patrol | Runs a Quick Patrol every day at the time you choose |
-| Signature updates | Update Threat Intel | Pulls the latest malware hashes from abuse.ch MalwareBazaar and runs ClamAV's `freshclam` |
+| Signature updates | Update Threat Intel | Pulls the latest malware hashes from abuse.ch MalwareBazaar, the latest YARA Forge rules, and runs ClamAV's `freshclam`. Runs by itself once a day (turn off in Settings) |
 
 ### Detection engines
 - **ClamAV** (optional but recommended): millions of signatures. Install the Windows build from
   <https://www.clamav.net/downloads>, then run `freshclam` once. YUNG//AV finds it in `C:\Program Files\ClamAV` automatically.
+- **YARA rules**: about 5,000 malware-family pattern rules from [YARA Forge](https://yarahq.github.io/) (the tested "core" package, built from
+  Elastic, signature-base, ReversingLabs and other open rule sets). They catch new variants whose hash nobody has seen yet. Downloaded on
+  the first threat-intel update, refreshed daily. Add your own rules by dropping `.yar` files into `%APPDATA%\YUNG-AV\yara\custom`.
+  Hack-tool and "suspicious trait" rules are rated low/medium so they never auto-quarantine.
 - **Hash blocklist**: SHA-256 fingerprints of known malware, refreshed from MalwareBazaar.
 - **Heuristics**: double extensions (`invoice.pdf.exe`), right-to-left filename spoofing, programs disguised as images or documents,
   scripts that use encoded PowerShell, download-and-run, shadow copy deletion or Defender tampering, macro-enabled Office files, and the EICAR test file.
@@ -61,7 +65,7 @@ It's harmless and every antivirus detects it, so you should see an INTRUSION ale
 
 ## Where things live
 
-Everything YUNG//AV stores is in `%APPDATA%\YUNG-AV`: `settings.json`, `profile.json` (XP and achievements), `bad_hashes.txt`, `vault\` and `startup_backup.json`.
+Everything YUNG//AV stores is in `%APPDATA%\YUNG-AV`: `settings.json`, `profile.json` (XP and achievements), `bad_hashes.txt`, `yara\` (rules + your `custom\` rules), `intel.json` (last update time), `vault\` and `startup_backup.json`.
 
 ## Code map
 
@@ -72,6 +76,7 @@ yungav/app.py         glues everything together: missions, neutralize, vault, se
 yungav/scanner.py     scan engine and scan jobs
 yungav/heuristics.py  built-in checks
 yungav/signatures.py  hash blocklist and ClamAV
+yungav/yara_engine.py YARA rules: download, compile, match
 yungav/quarantine.py  the Vault
 yungav/monitor.py     real-time shield and USB watcher
 yungav/system.py      startup audit, process sweep, Defender status
