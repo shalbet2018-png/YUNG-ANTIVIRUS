@@ -1,6 +1,7 @@
 import os
 import struct
 
+from yungav import filecheck
 from yungav.config import Settings
 from yungav.filecheck import check_lnk, check_pe, entropy, parse_pe
 from yungav.scanner import Engine
@@ -61,7 +62,9 @@ def packed():
                     entry=0x1000 + 0x1000 + 0x10000 + 0x10)  # entry in the last, non-exec section
 
 
-def test_packed_unsigned_program_is_flagged(tmp_path):
+def test_packed_unsigned_program_is_flagged(tmp_path, monkeypatch):
+    # pytest's tmp folder is itself in Temp on Windows; only count Downloads here
+    monkeypatch.setattr(filecheck, "RISKY_DIRS", ("\\downloads\\",))
     f = tmp_path / "tool.exe"
     f.write_bytes(packed())
     d = check_pe(f)
@@ -69,7 +72,8 @@ def test_packed_unsigned_program_is_flagged(tmp_path):
     assert "UPX" in d[0].detail
 
 
-def test_packed_in_downloads_is_high(tmp_path):
+def test_packed_in_downloads_is_high(tmp_path, monkeypatch):
+    monkeypatch.setattr(filecheck, "RISKY_DIRS", ("\\downloads\\",))
     (tmp_path / "Downloads").mkdir()
     f = tmp_path / "Downloads" / "tool.exe"
     f.write_bytes(packed())
