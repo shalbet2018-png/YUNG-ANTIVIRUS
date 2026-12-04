@@ -31,6 +31,10 @@ an animation.
   Elastic, signature-base, ReversingLabs and other open rule sets). They catch new variants whose hash nobody has seen yet. Downloaded on
   the first threat-intel update, refreshed daily. Add your own rules by dropping `.yar` files into `%APPDATA%\YUNG-AV\yara\custom`.
   Hack-tool and "suspicious trait" rules are rated low/medium so they never auto-quarantine.
+- **Program and shortcut checks**: reads the structure of unsigned programs and raises points for packer sections (UPX, Themida, VMProtect...),
+  encrypted-looking code, writable + executable sections, a hidden entry point and a temp/Downloads location; only several together raise
+  an alarm, and signed programs are skipped. Also flags `.lnk` shortcuts that secretly launch PowerShell/cmd/mshta with a download,
+  encoded or hidden-window command (a common email and USB trick).
 - **Hash blocklist**: SHA-256 fingerprints of known malware, refreshed from MalwareBazaar.
 - **Heuristics**: double extensions (`invoice.pdf.exe`), right-to-left filename spoofing, programs disguised as images or documents,
   scripts that use encoded PowerShell, download-and-run, shadow copy deletion or Defender tampering, macro-enabled Office files, and the EICAR test file.
@@ -84,6 +88,7 @@ yungav/scanner.py     scan engine and scan jobs
 yungav/heuristics.py  built-in checks
 yungav/signatures.py  hash blocklist and ClamAV
 yungav/yara_engine.py YARA rules: download, compile, match
+yungav/filecheck.py   packed-program (PE structure) and malicious-shortcut checks
 yungav/quarantine.py  the Vault
 yungav/monitor.py     real-time shield and USB watcher
 yungav/system.py      startup audit, process sweep, Defender status
