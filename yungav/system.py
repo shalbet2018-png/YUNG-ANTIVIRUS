@@ -154,14 +154,20 @@ def sweep_processes(engine) -> tuple[list[Detection], int]:
     return dets, len(seen)
 
 
-def kill_pids(pids: list[int]) -> None:
+def kill_pids(pids: list[int], exe: str | None = None) -> None:
     try:
         import psutil
     except ImportError:
         return
     for pid in pids:
         try:
-            psutil.Process(pid).kill()
+            p = psutil.Process(int(pid))
+            # Windows reuses process ids: if the flagged program already exited,
+            # the same id may now belong to something innocent. Only kill it if
+            # it is still running the file that was flagged.
+            if exe and os.path.normcase(p.exe() or "") != os.path.normcase(exe):
+                continue
+            p.kill()
         except Exception:
             pass
 

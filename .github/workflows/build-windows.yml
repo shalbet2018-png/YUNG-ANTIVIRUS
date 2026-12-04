@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Read-only by default; only the release job below gets write access.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest

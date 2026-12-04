@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -19,6 +20,7 @@ from .config import vault_dir
 KEY = 0xA7
 CHUNK = 1 << 20
 _TABLE = bytes(i ^ KEY for i in range(256))
+_VID = re.compile(r"^[0-9a-f]{12}$")
 
 
 def _xor_copy(src: Path, dst: Path) -> None:
@@ -78,22 +80,33 @@ class Vault:
             self._save()
         return item
 
+    def _item_file(self, vid: str) -> Path:
+        # Only ids the vault itself handed out, so a crafted id like
+        # "..\\..\\x" can never point outside the vault folder.
+        if vid not in self.items or not _VID.match(vid):
+            raise KeyError(vid)
+        return self.folder / f"{vid}.vault"
+
     def restore(self, vid: str, overwrite: bool = False) -> str:
         with self._lock:
+            src = self._item_file(vid)
             item = self.items[vid]
             dst = Path(item["original_path"])
             if dst.exists() and not overwrite:
                 dst = dst.with_name(dst.stem + ".restored" + dst.suffix)
             dst.parent.mkdir(parents=True, exist_ok=True)
-            _xor_copy(self.folder / f"{vid}.vault", dst)
-            (self.folder / f"{vid}.vault").unlink(missing_ok=True)
+            _xor_copy(src, dst)
+            src.unlink(missing_ok=True)
             del self.items[vid]
             self._save()
         return str(dst)
 
     def destroy(self, vid: str) -> None:
         with self._lock:
-            (self.folder / f"{vid}.vault").unlink(missing_ok=True)
+            if vid not in self.items:
+                return
+            if _VID.match(vid):
+                (self.folder / f"{vid}.vault").unlink(missing_ok=True)
             self.items.pop(vid, None)
             self._save()
 
