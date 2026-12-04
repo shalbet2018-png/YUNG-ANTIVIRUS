@@ -212,6 +212,7 @@ function renderSettings(s) {
     <label>Intrusion auto-neutralize (sec) <input type="number" min="0" max="60" data-k="auto_neutralize_seconds" value="${st.auto_neutralize_seconds}"></label>
     <label>Vault keeps items (days) <input type="number" min="1" max="365" data-k="vault_retention_days" value="${st.vault_retention_days}"></label>
     <label>Deep-check files up to (MB) <input type="number" min="1" max="4000" data-k="max_file_mb" value="${st.max_file_mb}"></label>
+    <label>Packed-program + shortcut checks <input type="checkbox" data-k="structure_checks" ${st.structure_checks ? "checked" : ""}></label>
     <label>YARA pattern rules <input type="checkbox" data-k="yara_enabled" ${st.yara_enabled ? "checked" : ""}></label>
     <label>Auto-update threat intel daily <input type="checkbox" data-k="auto_update_intel" ${st.auto_update_intel ? "checked" : ""}></label>
     <label>Sound effects <input type="checkbox" data-k="sound" ${st.sound ? "checked" : ""}></label>

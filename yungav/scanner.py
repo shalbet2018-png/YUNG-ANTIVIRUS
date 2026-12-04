@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .detection import Detection, sha256_file, worst
+from .filecheck import check_lnk, check_pe
 from .heuristics import check_content, check_name, check_script
 from .signatures import ClamAV, HashDB
 from .yara_engine import YaraEngine
@@ -52,6 +53,10 @@ class Engine:
                 head = f.read(4096)
             dets += check_content(path, head)
             dets += check_script(path)
+            if self.settings.get("structure_checks"):
+                if head[:2] == b"MZ" and st.st_size <= max_bytes:
+                    dets += check_pe(path, max_bytes)
+                dets += check_lnk(path)
             if st.st_size <= max_bytes:
                 sha = sha256_file(path)
                 hit = self.hashdb.lookup(sha, str(path))
