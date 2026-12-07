@@ -5,3 +5,7 @@ build/
 dist/
 *.spec
 .pytest_cache/
+.env
+.env.*
+*.pem
+*.key

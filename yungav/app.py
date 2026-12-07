@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import queue
+import re
 import sys
 import threading
 import time
@@ -11,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import system
-from .config import IS_WINDOWS, Settings, data_dir, fixed_drives, home_folders
+from .config import DEFAULT_SETTINGS, IS_WINDOWS, Settings, data_dir, fixed_drives, home_folders
 from .detection import ENEMIES, Detection
 from .game import Profile
 from .monitor import Shield, USBWatcher
@@ -20,6 +21,36 @@ from .scanner import Engine, ScanJob
 from .signatures import ClamAV, HashDB
 
 VERSION = "1.1.0"
+
+
+def clean_settings(changes) -> dict:
+    """Keep only known settings with the right type, so a bad value can't break
+    the engine or end up as markup in the HUD."""
+    out: dict = {}
+    if not isinstance(changes, dict):
+        return out
+    for k, v in changes.items():
+        default = DEFAULT_SETTINGS.get(k)
+        if default is None:
+            continue
+        if isinstance(default, bool):
+            if isinstance(v, bool):
+                out[k] = v
+        elif isinstance(default, int):
+            try:
+                if not isinstance(v, bool):
+                    out[k] = max(0, int(float(v)))
+            except (TypeError, ValueError, OverflowError):
+                pass
+        elif isinstance(default, list):
+            if isinstance(v, list):
+                out[k] = [str(x) for x in v if isinstance(x, str) and x.strip()]
+        elif k == "schedule_time":
+            if isinstance(v, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+                out[k] = v
+        elif isinstance(v, type(default)):
+            out[k] = v
+    return out
 
 
 class App:
@@ -131,7 +162,7 @@ class App:
         elif kind == "custom":
             if not target or not Path(target).exists():
                 return {"ok": False, "error": "Pick a file or folder"}
-            targets = [Path(target)]
+            targets = [Path(target).resolve()]  # absolute, so ClamAV never reads it as a "-option"
         elif kind == "usb":
             drives = [Path(d) for d in ([target] if target else sorted(self.usb.known))]
             if not drives:
@@ -172,7 +203,7 @@ class App:
         extra = t.get("extra") or {}
         try:
             if extra.get("pids"):
-                system.kill_pids(extra["pids"])
+                system.kill_pids(extra["pids"], t.get("path"))
                 time.sleep(0.3)
             if t["engine"] == "startup" and extra.get("kind") == "registry":
                 system.disable_registry_entry(extra)
@@ -230,7 +261,7 @@ class App:
 
     # ---------------------------------------------------------------- API: settings
     def update_settings(self, changes: dict) -> dict:
-        data = self.settings.update(changes)
+        data = self.settings.update(clean_settings(changes))
         if "realtime_enabled" in changes:
             self.set_shield(bool(changes["realtime_enabled"]))
         if "watch_folders" in changes:
